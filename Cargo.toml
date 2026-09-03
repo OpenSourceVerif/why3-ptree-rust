@@ -1,6 +1,6 @@
 [package]
 name = "why3-ptree"
-version = "0.2.1"
+version = "0.3.0"
 edition = "2024"
 license = "MIT or Apache-2.0"
 repository = "https://github.com/temp66/why3-ptree-rust"
@@ -13,10 +13,10 @@ all-features = true
 type_complexity = "allow"
 
 [dependencies]
-bumpalo = "3.20.3"
-internment = { version = "0.8.6", default-features = false, features = ["arc"] }
-malachite = { version = "0.10.0", default-features = false, features = ["naturals_and_integers", "std"] }
-ocaml-format = "0.1.1"
+bumpalo = "3.20.3" # public
+internment = { version = "0.8.6", default-features = false, features = ["arc"] } # public
+malachite = { version = "0.11.0", default-features = false, features = ["naturals_and_integers", "std"] } # public
+ocaml-format = "0.1.1" # public
 serde = { version = "1.0.229", features = ["derive"], optional = true }
 
 [features]
