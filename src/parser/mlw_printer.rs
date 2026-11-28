@@ -2331,7 +2331,7 @@ pub fn pp_expr<'a>(arena: &'a Bump, attr: bool) -> Printers<'a, Expr> {
                 pp_e_funlit(doc, arena, e, attr)
             }
             ExprDesc::Attr(att, e) => {
-                fn expr_closed(e: &Expr) -> bool {
+                fn expr_closed_(e: &Expr) -> bool {
                     if matches!(
                         e,
                         Expr {
@@ -2346,7 +2346,7 @@ pub fn pp_expr<'a>(arena: &'a Bump, attr: bool) -> Printers<'a, Expr> {
                 }
 
                 pp_attr(
-                    pp_closed(expr_closed, pp_expr(arena, attr).marked),
+                    pp_closed(expr_closed_, pp_expr(arena, attr).marked),
                     doc,
                     att,
                     e,
@@ -2542,7 +2542,7 @@ pub fn pp_term<'a>(arena: &'a Bump, attr: bool) -> Printers<'a, Term> {
                 pp_t_funlit(doc, arena, t, attr)
             }
             TermDesc::Attr(att, t) => {
-                fn term_closed(t: &Term) -> bool {
+                fn term_closed_(t: &Term) -> bool {
                     if matches!(t.desc, TermDesc::Attr(..)) {
                         true
                     } else {
@@ -2551,7 +2551,7 @@ pub fn pp_term<'a>(arena: &'a Bump, attr: bool) -> Printers<'a, Term> {
                 }
 
                 pp_attr(
-                    pp_closed(term_closed, pp_term(arena, attr).marked),
+                    pp_closed(term_closed_, pp_term(arena, attr).marked),
                     doc,
                     att,
                     t,
