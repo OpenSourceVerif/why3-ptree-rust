@@ -195,8 +195,8 @@ fn prop(k: decl::PropKind, loc: loc::Position, id: Box<str>, t: Term) -> Decl {
 /// Extra helpers for creating declarations in top-down style,
 ///     imperative interface.
 pub struct State {
-    modules: Vec<(Ident, Box<[Decl]>)>,
-    module_id: Option<Ident>,
+    modules: Vec<(Ident, Option<Qualid>, Box<[Decl]>)>,
+    module_id: Option<(Ident, Option<Qualid>)>,
     decls: Vec<Decl>,
     fun_head: Option<(bool, bool, Option<Pty>, Ident, Box<[Binder]>)>,
     spec_pre: Vec<Term>,
@@ -217,13 +217,13 @@ impl State {
         }
     }
 
-    pub fn begin_module(&mut self, loc: loc::Position, name: Box<str>) {
+    pub fn begin_module(&mut self, loc: loc::Position, intf: Option<Qualid>, name: Box<str>) {
         match (&self.fun_head, &self.module_id, self.decls.as_slice()) {
             (Some(_), _, _) => panic!("begin_module: function declaration already in progress"),
             (None, Some(_), _) => panic!("begin_module: module declaration already in progress"),
             (None, None, []) => {
                 let id = ident(None, loc, name);
-                self.module_id = Some(id);
+                self.module_id = Some((id, intf));
             }
             (None, None, _) => panic!("begin_module: top level declarations already in progress"),
         }
@@ -354,9 +354,9 @@ impl State {
             (Some(_), _) => panic!("end_module: function declaration in progress"),
             (None, None) => panic!("end_module: no module declaration in progress"),
             (None, Some(_)) => {
-                let id = self.module_id.take().unwrap();
+                let (id, intf) = self.module_id.take().unwrap();
                 let decls = mem::take(&mut self.decls);
-                self.modules.push((id, decls.into()));
+                self.modules.push((id, intf, decls.into()));
             }
         }
     }

@@ -3585,11 +3585,24 @@ pub fn pp_mlw_file<'a>(attr: Option<bool>, doc: &mut Doc<'a>, arena: &'a Bump, x
     match x {
         MlwFile::Decls(decls) => pp_decls(arena, attr)(doc, decls),
         MlwFile::Modules(modules) => {
-            let pp_module = |doc: &mut Doc<'a>, (id, decls): &'a (_, Box<_>)| {
+            let pp_module = |doc: &mut Doc<'a>, (id, intf, decls): &'a (_, Option<_>, Box<_>)| {
                 doc.vbox(0, |doc| {
                     doc.vbox(2, |doc| {
                         doc.atom("module ")
                             .print(pp_id(attr), id)
+                            .print(
+                                pp_opt(
+                                    {
+                                        let mut doc: Doc = Doc::new();
+                                        doc.atom(" : ");
+                                        doc
+                                    },
+                                    Doc::default(),
+                                    Doc::default(),
+                                    pp_qualid(attr),
+                                ),
+                                intf.as_ref(),
+                            )
                             .space()
                             .print(pp_decls(arena, attr), decls);
                     })

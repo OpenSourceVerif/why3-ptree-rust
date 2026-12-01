@@ -14,7 +14,7 @@ use ocaml_format::{Doc, FormattingOptions};
 
 #[test]
 fn test_M1() {
-    let mod_M1: (_, Box<[_]>) = {
+    let mod_M1: (_, _, Box<[_]>) = {
         // use int.Int
         let use_int_Int = ptree_helpers::r#use(
             Position::default(),
@@ -39,6 +39,7 @@ fn test_M1() {
         };
         (
             ptree_helpers::ident(None, Position::default(), "M1".into()),
+            None,
             Box::new([use_int_Int, g]),
         )
     };
@@ -74,7 +75,7 @@ fn test_M6() {
 
     let mlw_file_I = {
         let mut i = State::new();
-        i.begin_module(Position::default(), "M6".into());
+        i.begin_module(Position::default(), None, "M6".into());
         i.r#use(
             Position::default(),
             Box::new(["int".into(), "Int".into()]),

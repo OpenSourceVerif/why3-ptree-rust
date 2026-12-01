@@ -578,8 +578,10 @@ pub enum Decl {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum MlwFile {
-    /// a list of modules containing lists of declarations
-    Modules(Box<[(Ident, Box<[Decl]>)]>),
+    /// a list of modules, each having an optional interface and a list of
+    /// declarations. (_, None, _) is a standard WhyML module, while
+    /// ("Impl", Some("Intf"), _) corresponds to \`module Impl : Intf\`.
+    Modules(Box<[(Ident, Option<Qualid>, Box<[Decl]>)]>),
     /// a list of declarations outside any module
     Decls(Box<[Decl]>),
 }

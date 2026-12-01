@@ -76,8 +76,13 @@ pub struct IntConstant {
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 #[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub struct RealValue {
-    pub sig: Integer,
+    /// true when is negative
+    pub is_neg: bool,
+    /// mantissa, always non-negative
+    pub mantissa: Integer,
+    /// power of 2
     pub pow2: Integer,
+    /// power of 5
     pub pow5: Integer,
 }
 
@@ -313,7 +318,8 @@ fn print_frac_real<'a>(
     doc: &mut ocaml_format::Doc<'a>,
     arena: &'a Bump,
     RealValue {
-        sig: i,
+        is_neg: isneg,
+        mantissa: m,
         pow2: p2,
         pow5: p5,
     }: &RealValue,
@@ -322,9 +328,9 @@ fn print_frac_real<'a>(
         let p2_abs: u64 = p2.unsigned_abs_ref().try_into().unwrap();
         let fact = Integer::power_of_2(p2_abs);
         if p2 < &Integer::ZERO {
-            (Cow::Borrowed(i), fact)
+            (Cow::Borrowed(m), fact)
         } else {
-            (Cow::Owned(i * fact), Integer::ONE)
+            (Cow::Owned(m * fact), Integer::ONE)
         }
     };
     let (num, den) = {
@@ -336,6 +342,7 @@ fn print_frac_real<'a>(
             (Cow::Owned(&*num * fact), den)
         }
     };
+    let num = if *isneg { num } else { Cow::Owned(-&*num) };
     let do_frac = |doc: &mut ocaml_format::Doc<'a>, (no_den, with_den): &FracRealFormat| {
         if den == Integer::ONE {
             no_den(doc, arena.alloc(format!("{num}")));
@@ -360,7 +367,8 @@ fn print_dec_real<'a>(
     arena: &'a Bump,
     k: &Integer,
     r @ RealValue {
-        sig: i,
+        is_neg: isneg,
+        mantissa: m,
         pow2: p2,
         pow5: p5,
     }: &RealValue,
@@ -374,21 +382,24 @@ fn print_dec_real<'a>(
                   )| {
         let e = <&Integer>::min(<&Integer>::min(p2, p5), k);
         let p2_e: u64 = (p2 - e).unsigned_abs_ref().try_into().unwrap();
-        let i = i * Integer::power_of_2(p2_e);
+        let m: Integer = m * Integer::power_of_2(p2_e);
         let p5_e: u64 = (p5 - e).unsigned_abs_ref().try_into().unwrap();
-        let i = i * Integer::from(5).pow(p5_e);
-        let i = format!("{i}");
+        let m = m * Integer::from(5).pow(p5_e);
+        let m = format!("{m}");
         let p: usize = (k - e).unsigned_abs_ref().try_into().unwrap();
-        let (mut i, n) = {
-            let n = i.len();
+        let (mut m, n) = {
+            let n = m.len();
             if n <= p {
                 let width = p + 1;
-                (format!("{i:0>width$}"), width)
+                (format!("{m:0>width$}"), width)
             } else {
-                (i, n)
+                (m, n)
             }
         };
-        let mut f = i.split_off(n - p);
+        let mut f = m.split_off(n - p);
+        if *isneg {
+            m = format!("-{m}");
+        }
         if f.is_empty() {
             f = "0".into();
         }
@@ -397,7 +408,7 @@ fn print_dec_real<'a>(
         } else {
             Some(arena.alloc(format!("{k}")) as &str)
         };
-        custom(doc, arena.alloc(i), arena.alloc(f), e);
+        custom(doc, arena.alloc(m), arena.alloc(f), e);
     };
 
     fn default<'a>(doc: &mut ocaml_format::Doc<'a>, i: &'a str, f: &'a str, e: Option<&'a str>) {
@@ -418,7 +429,8 @@ fn print_hex_real<'a>(
     arena: &'a Bump,
     k: &Integer,
     r @ RealValue {
-        sig: i,
+        is_neg: isneg,
+        mantissa: m,
         pow2: p2,
         pow5: p5,
     }: &RealValue,
@@ -437,28 +449,31 @@ fn print_hex_real<'a>(
         };
         assert!(p5 >= &Integer::ZERO);
         let p2_e: u64 = (p2 - &*e).unsigned_abs_ref().try_into().unwrap();
-        let i = i * Integer::power_of_2(p2_e);
+        let m = m * Integer::power_of_2(p2_e);
         let p5_: u64 = p5.unsigned_abs_ref().try_into().unwrap();
-        let i = i * Integer::from(5).pow(p5_);
-        let i = format!(
+        let m = m * Integer::from(5).pow(p5_);
+        let m = format!(
             "{}",
             ocaml_format::Doc::new()
-                .print(print_in_base(16, None), &i)
+                .print(print_in_base(16, None), &m)
                 .display(&ocaml_format::FormattingOptions::new()),
         );
         let p: usize = (k - &*e).unsigned_abs_ref().try_into().unwrap();
         assert_eq!(p % 4, 0);
         let p = p / 4;
-        let (mut i, n) = {
-            let n = i.len();
+        let (mut m, n) = {
+            let n = m.len();
             if n <= p {
                 let width = p + 1;
-                (format!("{i:0>width$}"), width)
+                (format!("{m:0>width$}"), width)
             } else {
-                (i, n)
+                (m, n)
             }
         };
-        let mut f = i.split_off(n - p);
+        let mut f = m.split_off(n - p);
+        if *isneg {
+            m = format!("-{m}");
+        }
         if f.is_empty() {
             f = "0".into();
         }
@@ -467,7 +482,7 @@ fn print_hex_real<'a>(
         } else {
             Some(arena.alloc(format!("{k}")) as &str)
         };
-        custom(doc, arena.alloc(i), arena.alloc(f), e);
+        custom(doc, arena.alloc(m), arena.alloc(f), e);
     };
 
     fn default<'a>(doc: &mut ocaml_format::Doc<'a>, i: &'a str, f: &'a str, e: Option<&'a str>) {
@@ -516,11 +531,11 @@ pub fn print_real_constant<'a>(
     arena: &'a Bump,
     r: &RealConstant,
 ) {
-    if r.real.sig < Integer::ZERO {
+    if r.real.is_neg {
         let r_real = r.real.clone();
         let r = RealConstant {
             real: RealValue {
-                sig: -r_real.sig,
+                is_neg: false,
                 ..r_real
             },
             kind: r.kind,
