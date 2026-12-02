@@ -162,7 +162,7 @@ fn marker(loc: loc::Position) -> Option<Rc<str>> {
 fn pp_maybe_marker(doc: &mut Doc, loc: loc::Position) {
     pp_loc_id(doc, loc);
     if let Some(msg) = marker(loc) {
-        doc.atom_fn(move |f| write!(f, "(*{msg}*) "));
+        doc.atom_fn(move |f| write!(f, "(*{msg}*)")).space();
     }
 }
 
@@ -533,6 +533,7 @@ fn pp_idapp<'a, T>(
                 doc.hbox(|doc| {
                     doc.print(pp_maybe_marker, id.loc)
                         .atom(s)
+                        .space()
                         .print(&pp.closed, x);
                 });
             }
@@ -551,7 +552,7 @@ fn pp_idapp<'a, T>(
                     doc.print(&pp.closed, x1)
                         .atom("[")
                         .print(&pp.marked, x2)
-                        .atom("] ")
+                        .atom("]")
                         .print(pp_maybe_marker, id.loc)
                         .atom(s)
                         .atom(" <- ")
@@ -603,7 +604,7 @@ fn pp_idapp<'a, T>(
             (ident::Notation::Rcut(s), [x1, x2]) => {
                 doc.hbox(|doc| {
                     doc.print(&pp.closed, x1)
-                        .atom(" [")
+                        .atom("[")
                         .print(&pp.marked, x2)
                         .atom(" ..]")
                         .print(pp_maybe_marker, id.loc)
@@ -1003,7 +1004,11 @@ fn pp_param<'a>(arena: &'a Bump, attr: bool) -> impl Fn(&mut Doc<'a>, &'a Param)
                 .atom(opt_ref)
                 .print(pp::print_option(pp_id), opt_id.as_ref())
                 .atom(" ")
-                .print(pp_pty(attr).marked, pty);
+                .print(pp_pty(attr).marked, pty)
+                .atom(")");
+        } else {
+            doc.print(pp_maybe_marker, *loc)
+                .print(pp_pty(attr).closed, pty);
         }
     }
 }
@@ -1050,7 +1055,7 @@ fn pp_cast<'a, T>(pp: &Printers<'a, T>, doc: &mut Doc<'a>, x: &'a T, pty: &'a Pt
 
 fn pp_attr<'a, T>(pp: impl FnOnce(&mut Doc<'a>, T), doc: &mut Doc<'a>, attr: &'a Attr, x: T) {
     doc.sbox(0, |doc| {
-        doc.print(pp_attr_, attr).print(pp, x);
+        doc.print(pp_attr_, attr).space().print(pp, x);
     });
 }
 
@@ -1388,7 +1393,7 @@ fn pp_substs<'a>(attr: bool) -> impl FnOnce(&mut Doc<'a>, &'a [CloneSubst]) {
 
 fn pp_import(doc: &mut Doc, import: bool) {
     if import {
-        doc.atom("import ");
+        doc.atom(" import");
     }
 }
 
@@ -1877,30 +1882,25 @@ pub fn pp_expr<'a>(arena: &'a Bump, attr: bool) -> Printers<'a, Expr> {
                             doc.atom("let rec ")
                                 .print(pp_fundef(arena, attr), &defs[0])
                                 .atom(" in");
-                        });
+                        })
                     } else {
                         doc.vbox(2, |doc| {
                             doc.atom("let rec ").print(pp_fundef(arena, attr), &defs[0]);
-                        })
-                        .space()
-                        .print_iter(
-                            None::<fn(&mut _)>,
-                            |doc, x| {
-                                doc.hvbox(2, |doc| {
-                                    doc.atom("with ").print(pp_fundef(arena, attr), x);
-                                });
-                            },
-                            &defs[1..(defs.len() - 1)],
-                        )
-                        .hvbox(2, |doc| {
+                        });
+                        for def in &defs[1..(defs.len() - 1)] {
+                            doc.space().hvbox(2, |doc| {
+                                doc.atom("with ").print(pp_fundef(arena, attr), def);
+                            });
+                        }
+                        doc.space().hvbox(2, |doc| {
                             doc.atom("with ")
                                 .print(pp_fundef(arena, attr), defs.last().unwrap())
                                 .atom(" in");
-                        });
+                        })
                     }
-                })
-                .space()
-                .print(pp_expr(arena, attr).marked, e);
+                    .space()
+                    .print(pp_expr(arena, attr).marked, e);
+                });
             }
             ExprDesc::Fun(
                 binders,
@@ -2140,8 +2140,7 @@ pub fn pp_expr<'a>(arena: &'a Bump, attr: bool) -> Printers<'a, Expr> {
                     doc.hvbox(2, |doc| {
                         doc.atom("pure {")
                             .space()
-                            .print(pp_term(arena, attr).marked, t)
-                            .atom(" }");
+                            .print(pp_term(arena, attr).marked, t);
                     })
                     .atom(" }");
                 });
@@ -2505,12 +2504,12 @@ pub fn pp_term<'a>(arena: &'a Bump, attr: bool) -> Printers<'a, Term> {
                     Doc::default(),
                     Some({
                         let mut doc: Doc = Doc::new();
-                        doc.space().atom(" | ");
+                        doc.atom(" | ");
                         doc
                     }),
                     {
                         let mut doc: Doc = Doc::new();
-                        doc.space().atom("]");
+                        doc.atom("]");
                         doc
                     },
                     Doc::default(),
@@ -2582,7 +2581,7 @@ pub fn pp_term<'a>(arena: &'a Bump, attr: bool) -> Printers<'a, Term> {
             TermDesc::Record(fs) => pp_record(&pp_term(arena, attr), doc, fs, attr),
             TermDesc::Update(t, fs) => pp_update(&pp_term(arena, attr), doc, t, fs, attr),
             TermDesc::Scope(qid, t) => pp_scope(&pp_term(arena, attr), doc, qid, t, attr),
-            TermDesc::At(t, Ident { str, loc, .. }) if str.as_ref() == "Old" => {
+            TermDesc::At(t, Ident { str, loc, .. }) if str.as_ref() == "'Old" => {
                 doc.print(pp_maybe_marker, *loc)
                     .atom("old ")
                     .print(pp_term(arena, attr).closed, t);
@@ -3005,16 +3004,17 @@ fn pp_spec<'a>(
             pp_xpost,
         )(doc, &s.xpost);
         if !s.alias.is_empty() {
-            doc.hvbox(2, |doc| {
-                doc.atom("alias { ").print_iter(
-                    Some(|doc: &mut Doc| {
-                        doc.atom(",").space();
-                    }),
-                    pp_alias,
-                    &s.alias,
-                );
-            })
-            .atom(" }");
+            doc.space()
+                .hvbox(2, |doc| {
+                    doc.atom("alias { ").print_iter(
+                        Some(|doc: &mut Doc| {
+                            doc.atom(",").space();
+                        }),
+                        pp_alias,
+                        &s.alias,
+                    );
+                })
+                .atom(" }");
         }
         pp_variants(arena, attr)(doc, &s.variant);
         pp_bool(
